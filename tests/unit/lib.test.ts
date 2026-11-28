@@ -36,6 +36,9 @@ describe('typography and direction css', () => {
     expect(on).toContain('unicode-bidi:plaintext');
     expect(on).toContain('[data-khatt-dir="rtl-bidi"]:not(#k_):not(#k_){direction:rtl !important}');
     expect(on).toContain('[data-khatt-dir="rtl"]:not(#k_):not(#k_){text-align:start !important}');
+    expect(on).toContain(
+      '[data-khatt-align]:is([dir="rtl"],[data-khatt-dir^="rtl"])>li>[dir="ltr"]:not([data-khatt-dir]):not(#k_):not(#k_){text-align:right !important}',
+    );
     // Only elements whose own line height is below 1.7 are raised.
     expect(on).toContain('[data-khatt-prose="16"]');
     expect(on).not.toContain('[data-khatt-prose="17"]');

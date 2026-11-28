@@ -1,5 +1,6 @@
 import { ARABIC_RE } from '@/lib/arabic';
 import {
+  ALIGN_ATTR,
   ATTR,
   AUTO_DIR_ATTR,
   DIR_ATTR,
@@ -15,7 +16,10 @@ import {
   isFontField,
   isList,
   isTextField,
+  labelledLists,
+  newPlanCache,
   planDirection,
+  type PlanCache,
   type DirectionFix,
 } from './direction';
 import type { StyleManager } from './styles';
@@ -104,6 +108,8 @@ interface TagPlan {
   prose: number | null;
   justifiable: boolean;
   direction: DirectionFix | null;
+  /** Lists around the element whose dir is a page's guess (see ALIGN_ATTR). */
+  labelled: Element[];
   autoDir: boolean;
   plain: boolean;
 }
@@ -184,6 +190,8 @@ export class Scanner {
   private lists = new Set<Element>();
   /** Tagged elements whose direction fix has to be worked out again. */
   private redirect = new Set<Element>();
+  /** Tagged elements that left the page, whose direction fixes are taken back on the next pass. */
+  private released = new Set<Element>();
   /** Which generation of the page's stylesheets each element was tagged under. */
   private sheetStamp = new WeakMap<Element, number>();
   /** The page's stylesheets as last seen, and a counter that moves whenever they change. */
@@ -272,15 +280,17 @@ export class Scanner {
   private clearDirection(): void {
     this.lists.clear();
     this.redirect.clear();
+    this.released.clear();
     this.dirTargets = new WeakMap();
     this.dirExtras = new WeakMap();
     for (const scope of this.scopes()) {
-      for (const el of scope.querySelectorAll(`[${DIR_ATTR}],[${AUTO_DIR_ATTR}]`)) {
+      for (const el of scope.querySelectorAll(`[${DIR_ATTR}],[${AUTO_DIR_ATTR}],[${ALIGN_ATTR}]`)) {
         if (el.hasAttribute(AUTO_DIR_ATTR)) {
           el.removeAttribute('dir');
           el.removeAttribute(AUTO_DIR_ATTR);
         }
         el.removeAttribute(DIR_ATTR);
+        el.removeAttribute(ALIGN_ATTR);
       }
     }
   }
@@ -317,13 +327,14 @@ export class Scanner {
     this.pending = [];
     this.lists.clear();
     this.redirect.clear();
+    this.released.clear();
     this.dirTargets = new WeakMap();
     this.dirExtras = new WeakMap();
     this.sheetStamp = new WeakMap();
     this.sheets = [];
     this.sheetCount = -1;
     this.transformer.restoreAll();
-    const selector = `[${ATTR}],[${PLAIN_ATTR}],[${PROSE_ATTR}],[${DIR_ATTR}],[${AUTO_DIR_ATTR}],[${JUSTIFY_ATTR}]`;
+    const selector = `[${ATTR}],[${PLAIN_ATTR}],[${PROSE_ATTR}],[${DIR_ATTR}],[${AUTO_DIR_ATTR}],[${JUSTIFY_ATTR}],[${ALIGN_ATTR}]`;
     for (const scope of this.scopes()) {
       for (const el of scope.querySelectorAll(selector)) {
         if (el.hasAttribute(AUTO_DIR_ATTR)) {
@@ -335,6 +346,7 @@ export class Scanner {
         el.removeAttribute(PROSE_ATTR);
         el.removeAttribute(DIR_ATTR);
         el.removeAttribute(JUSTIFY_ATTR);
+        el.removeAttribute(ALIGN_ATTR);
       }
     }
     for (const root of this.shadowRoots) {
@@ -530,10 +542,23 @@ export class Scanner {
       const target = this.dirTargets.get(el);
       const extra = this.dirExtras.get(el);
       if ((target && !root.contains(target)) || (extra && !root.contains(extra))) {
-        this.releaseDirection(el);
-        this.redirect.add(el);
+        this.released.add(el);
       }
     }
+  }
+
+  /**
+   * Takes back the fixes of elements that left the page (see noteRemoved). Done here, in
+   * the same pass that tags what replaced them, and not when the removal is heard: a
+   * page that streams text swaps an element for a longer copy on every chunk, and the
+   * block it made right-to-left would otherwise be painted left-to-right in between.
+   */
+  private releaseRemoved(): void {
+    for (const el of this.released) {
+      this.releaseDirection(el);
+      this.redirect.add(el);
+    }
+    this.released.clear();
   }
 
   /**
@@ -649,9 +674,11 @@ export class Scanner {
       this.walker = null;
       this.pending = [];
       this.lists.clear();
+      this.released.clear();
       return;
     }
     this.reviewLists();
+    this.releaseRemoved();
     const deadline = performance.now() + SLICE_MS;
     do {
       // Walking only queues elements: half of the slice is kept for tagging them.
@@ -669,7 +696,8 @@ export class Scanner {
       this.roots.length > 0 ||
       this.pending.length > 0 ||
       this.lists.size > 0 ||
-      this.redirect.size > 0
+      this.redirect.size > 0 ||
+      this.released.size > 0
     );
   }
 
@@ -677,11 +705,14 @@ export class Scanner {
    * A list flipped to right-to-left is judged by its items, and items come and go.
    * When it is no longer mostly Arabic the flip is undone and its Arabic items are
    * planned again one by one.
+   *
+   * A list with a dir of its own was flipped for overriding a page's guess, judged by
+   * its whole text rather than its items; it is left to that judgment.
    */
   private reviewLists(): void {
     for (const list of this.lists) {
       if (!list.isConnected || list.getAttribute(DIR_ATTR) !== 'rtl') continue;
-      if (!isList(list) || isArabicList(list)) continue;
+      if (!isList(list) || list.hasAttribute('dir') || isArabicList(list)) continue;
       list.removeAttribute(DIR_ATTR);
       for (const el of list.querySelectorAll(`[${ATTR}]`)) {
         if (fontOnly(el)) continue;
@@ -785,7 +816,7 @@ export class Scanner {
   }
 
   /** Reads everything needed to tag `el`. Makes no changes. */
-  private planFor(el: Element, ignoreMarks: boolean, lists?: Map<Element, boolean>): TagPlan | null {
+  private planFor(el: Element, ignoreMarks: boolean, cache?: PlanCache): TagPlan | null {
     const cs = getComputedStyle(el);
     const stack = stripOwnFamily(cs.fontFamily);
     if (!stack) return null;
@@ -799,7 +830,8 @@ export class Scanner {
       prose: prose ? lineHeightBucket(cs.lineHeight, cs.fontSize) : null,
       justifiable:
         prose && cs.display !== 'inline' && cs.display !== 'contents' && JUSTIFIABLE.has(cs.textAlign),
-      direction: this.options.fixDirection && !bare ? planDirection(el, cs, ignoreMarks, lists) : null,
+      direction: this.options.fixDirection && !bare ? planDirection(el, cs, ignoreMarks, cache) : null,
+      labelled: this.options.fixDirection && !bare ? labelledLists(el, cache) : [],
       // A field follows what is typed in it unless the site made it right-to-left —
       // not when it merely sits in a block that Khatt itself flipped.
       autoDir:
@@ -822,6 +854,7 @@ export class Scanner {
     setAttr(el, PLAIN_ATTR, plan.plain ? '' : null);
 
     if (plan.direction) this.applyDirection(el, plan.direction, replace);
+    for (const list of plan.labelled) list.setAttribute(ALIGN_ATTR, '');
     if (plan.autoDir) {
       el.setAttribute('dir', 'auto');
       el.setAttribute(AUTO_DIR_ATTR, '');
@@ -850,8 +883,8 @@ export class Scanner {
     );
     this.redirect.clear();
     if (!this.options.fixDirection) return;
-    const lists = new Map<Element, boolean>();
-    const fixes = els.map((el) => planDirection(el, getComputedStyle(el), false, lists));
+    const cache = newPlanCache();
+    const fixes = els.map((el) => planDirection(el, getComputedStyle(el), false, cache));
     els.forEach((el, i) => {
       const fix = fixes[i];
       if (fix) this.applyDirection(el, fix, false);
@@ -865,13 +898,13 @@ export class Scanner {
 
     const plans: TagPlan[] = [];
     // Nothing is written until every plan is made, so a list's verdict holds for the batch.
-    const lists = new Map<Element, boolean>();
+    const cache = newPlanCache();
     const limit = Math.min(this.pending.length, TAG_BATCH_MAX);
     let taken = 0;
     while (taken < limit) {
       const el = this.pending[taken++]!;
       if (el.isConnected && !el.hasAttribute(ATTR)) {
-        const plan = this.planFor(el, false, lists);
+        const plan = this.planFor(el, false, cache);
         if (plan) plans.push(plan);
       }
       if (taken >= TAG_BATCH_MIN && taken % 8 === 0 && performance.now() >= deadline) break;
@@ -918,8 +951,8 @@ export class Scanner {
     let plans: (TagPlan | null)[];
     this.styles.setDisabled(true);
     try {
-      const lists = new Map<Element, boolean>();
-      plans = chunk.map((el) => this.planFor(el, true, lists));
+      const cache = newPlanCache();
+      plans = chunk.map((el) => this.planFor(el, true, cache));
     } finally {
       this.styles.setDisabled(false);
     }

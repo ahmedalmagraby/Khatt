@@ -12,6 +12,12 @@ export const ATTR = 'data-khatt';
 export const PROSE_ATTR = 'data-khatt-prose';
 /** On blocks whose direction Khatt fixes: "rtl", "rtl-bidi", "auto" or "bidi" — see DirectionValue. */
 export const DIR_ATTR = 'data-khatt-dir';
+/**
+ * On lists whose dir is one of a page's guesses (see stampsBlocks in direction.ts). While
+ * such a list is right-to-left, its items left left-to-right — English-only titles such
+ * as "KLEVV BOLT V:" — are aligned to the right, next to their number.
+ */
+export const ALIGN_ATTR = 'data-khatt-align';
 /** On text fields where Khatt added dir="auto", so it can be taken back. */
 export const AUTO_DIR_ATTR = 'data-khatt-auto-dir';
 /** On prose blocks whose own alignment is plain enough to be justified. */
@@ -74,6 +80,11 @@ export function baseCss(settings: Settings): string {
     );
     rules.push(
       `[${DIR_ATTR}="auto"]${BOOST},[${DIR_ATTR}="rtl"]${BOOST}{text-align:start !important}`,
+    );
+    // Only the alignment: made right-to-left, "KLEVV BOLT V:" would show its colon first.
+    rules.push(
+      `[${ALIGN_ATTR}]:is([dir="rtl"],[${DIR_ATTR}^="rtl"])>li>[dir="ltr"]:not([${DIR_ATTR}])${BOOST}` +
+        `{text-align:right !important}`,
     );
   }
   // After the direction rules, so it wins over their text-align.

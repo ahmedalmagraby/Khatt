@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Khatt fixture — a chat answer whose every block carries a guessed dir, as Gemini marks them up</title>
+    <style>
+      body { font: 16px "Segoe UI", Arial, sans-serif; width: 560px; margin: 20px; }
+      code { font-family: monospace; }
+    </style>
+  </head>
+  <body>
+    <!-- An answer as Gemini shows it after a reload: every block's dir is worked out from
+         its words, and short lines mixing Arabic with product names are guessed ltr. -->
+    <div id="reload" class="markdown" dir="rtl">
+      <p dir="rtl">راجعتلك قائمة التوافق والتجارب الفعلية على بوردة Gigabyte B850، وفيه نقطتين مهمين جداً في المراجعة.</p>
+      <h3 id="h-compare" dir="ltr">مقارنة بين KLEVV BOLT V و KLEVV FIT V</h3>
+      <ol id="ol-reload" dir="rtl">
+        <li>
+          <p id="title-latin" dir="ltr"><b>KLEVV BOLT V:</b></p>
+          <ul dir="rtl">
+            <li><p dir="rtl">نسخة 32GB بسرعة 6000MHz (رقم القطعة <code>KD5AGUA80-60A300H</code>) معتمدة رسمياً على البوردة.</p></li>
+          </ul>
+        </li>
+        <li>
+          <p id="title-mixed" dir="ltr"><b>KLEVV FIT V (تنبيه مهم ⚠️):</b></p>
+          <ul dir="rtl">
+            <li><p dir="rtl">نسخة 6400MHz مش مؤكدة في قائمة التوافق، وفيه تجارب مسجلة لمستخدمين واجهوا مشاكل.</p></li>
+          </ul>
+        </li>
+        <li>
+          <p id="title-arabic-first" dir="ltr"><b>البديل المضمون (Corsair Vengeance RGB 6000MHz CL28 EXPO):</b></p>
+          <ul dir="rtl">
+            <li><p dir="rtl">فيه تجارب فعلية مؤكدة لمستخدمين مشغلين الكيت ده على نفس البوردة من غير أي مشاكل.</p></li>
+          </ul>
+        </li>
+      </ol>
+      <ul dir="rtl">
+        <li><p id="prices" dir="ltr">KLEVV CRAS V RGB 32GB (2x16GB) 6000MHz CL28 بسعر 25,499 جنيه أو G.SKILL Trident Z5 Neo RGB 32GB (2x16GB) 6000MT/s CL30 (AMD EXPO) بسعر 27,000 جنيه عند Compumarts Egypt.</p></li>
+      </ul>
+      <p id="english" dir="ltr">This kit is the safest pick for the board, and in the notes above the word سلام only means hello.</p>
+      <p id="stamped-phone" dir="ltr">+20 100 123 4567 واتساب</p>
+    </div>
+
+    <!-- The same kind of answer as it is left after streaming: the list was labelled ltr
+         from its first item's English title, before any Arabic had arrived. -->
+    <div id="streamed" class="markdown" dir="rtl">
+      <p dir="rtl">لو بتجمع جهاز جديد وعايز أداء مستقر، دي أنسب اختيارات رامات موجودة حالياً.</p>
+      <h3 dir="rtl">أفضل تلات اختيارات للرامات</h3>
+      <ol id="ol-streamed" dir="ltr">
+        <li>
+          <p id="streamed-title" dir="ltr"><b>G.Skill Trident Z5 Neo RGB:</b></p>
+          <ul dir="rtl">
+            <li><p id="streamed-item" dir="rtl">نسخة 32 جيجا لون أسود، ورقم القطعة بتاعها <code>F5-6000J3038F16GX2-TZ5NR</code>.</p></li>
+            <li><p dir="rtl">نسخة 64 جيجا لون أسود، ورقم القطعة بتاعها <code>F5-6000J3040G32GX2-TZ5NR</code>.</p></li>
+          </ul>
+        </li>
+        <li>
+          <p dir="ltr"><b>Kingston FURY Beast:</b></p>
+          <ul dir="rtl">
+            <li><p dir="rtl">نسخة 32 جيجا العادية بدون إضاءة، ورقم القطعة بتاعها <code>KF560C30BBEK2-32</code>.</p></li>
+          </ul>
+        </li>
+      </ol>
+    </div>
+
+    <!-- A site's own deliberate dir="ltr" lines: only some blocks carry a dir. -->
+    <div id="contact" dir="rtl">
+      <p>للتواصل معنا في أي وقت:</p>
+      <p id="contact-phone" dir="ltr">+20 100 123 4567 واتساب</p>
+      <p id="contact-mixed" dir="ltr">Claude غيّر طريقة العمل كلها وصار الشغل ممتعا جدا.</p>
+      <ul id="contact-list" dir="rtl">
+        <li><p id="contact-en" dir="ltr">Support: help desk</p></li>
+        <li><p>الدعم الفني متاح طول اليوم.</p></li>
+      </ul>
+    </div>
+  </body>
+</html>

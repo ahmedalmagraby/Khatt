@@ -133,6 +133,7 @@ export async function launch(): Promise<Harness> {
       '/review2': 'review2.html',
       '/review3': 'review3.html',
       '/dirauto': 'dirauto.html',
+      '/gemini': 'gemini.html',
     };
     const name = pages[url.pathname] ?? 'basic.html';
     if (name === 'csp.html') headers['Content-Security-Policy'] = STRICT_CSP;
